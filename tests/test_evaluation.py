@@ -1937,3 +1937,22 @@ def test_evaluate_warns_when_mqloss_skips_an_empty_quantile(engine, empty):
     assert len(rec) == 1
     assert "{'m1-lo-80': 1}" in str(rec[0].message)
     assert np.isfinite(nw.from_native(res)["m1"].to_numpy()).all()
+
+
+def test_evaluate_weighted_mean_all_missing_cutoff_is_null_in_polars():
+    df = pl.DataFrame(
+        {
+            "unique_id": ["x", "z"] * 2,
+            "cutoff": [1, 1, 2, 2],
+            "ds": [2, 2, 3, 3],
+            "y": [0.0, 0.0, 4.0, 8.0],
+            "model": [2.0, 3.0, 2.0, 6.0],
+        }
+    )
+    weights = pl.DataFrame({"unique_id": ["x", "z"], "weight": [1, 3]})
+
+    result = evaluate(
+        df, metrics=[mape], models=["model"], agg_fn="weighted_mean", weights=weights
+    )
+
+    assert result["model"].to_list() == [None, 0.3125]
